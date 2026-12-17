@@ -1,4 +1,3 @@
-
 services:
   orders-db:
     image: postgres:17
@@ -19,22 +18,38 @@ services:
       retries: 10
 
   rabbitmq:
-      image: rabbitmq:4-management
-      container_name: order-platform-rabbitmq
-      restart: unless-stopped
-      environment:
-        RABBITMQ_DEFAULT_USER: app_user
-        RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
-      ports:
-        - "127.0.0.1:5672:5672"
-        - "127.0.0.1:15672:15672"
-      volumes:
-        - rabbitmq_data:/var/lib/rabbitmq
-      healthcheck:
-        test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
-        interval: 10s
-        timeout: 5s
-        retries: 5
+    image: rabbitmq:4-management
+    container_name: order-platform-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: app_user
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  orders:
+    image: orders-service:0.1.0
+    container_name: order-platform-orders
+    restart: unless-stopped
+    environment:
+      PORT: 3001
+      DATABASE_URL: postgres://orders_user:${POSTGRES_PASSWORD}@orders-db:5432/orders_db
+      RABBITMQ_URL: amqp://app_user:${RABBITMQ_PASSWORD}@rabbitmq:5672
+    ports:
+      - "127.0.0.1:3001:3001"
+    depends_on:
+      orders-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
 
 volumes:
   orders_data:
